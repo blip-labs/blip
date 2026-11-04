@@ -3,5 +3,5 @@ name = "fairplay-kit"
 requirements = []
 [contracts.fairplay-board]
 path = "fairplay-board.clar"
-clarity_version = 3
-epoch = "3.1"
+clarity_version = 4
+epoch = "3.3"
