@@ -32,3 +32,34 @@ test('a gap far from midnight does not matter', async () => {
   const a = await todaysAnchor({ now: (mid + 7200) * 1000, fetchImpl: async u => { if (u.includes('mempool')) mem++; return f(u); } });
   assert.equal(a.height, 120); assert.equal(mem, 0);
 });
+
+// Review fixes (Stacks Forum, 2026-11-04): wait for 3 confirmations, and from 9 Nov 2026 pick by median time past.
+import { MTP_FROM, pickAnchor, pickAnchorMtp, medianTimePast } from '../seed/fairseed.js';
+function chainTo(mid, tip, lo = 60) { const bs = []; for (let h = tip; h >= lo; h--) bs.push({ height: h, time: mid + (h - 120) * 600 + 21, hash: H(h) }); return bs; }
+test('the anchor stays pending until it has 3 confirmations', async () => {
+  const mid = GAP_CHECK_FROM / 1000 + 86400;
+  for (const [tip, want] of [[120, true], [121, true], [122, false]]) {
+    const a = await todaysAnchor({ now: (mid + 1200) * 1000, fetchImpl: fetcher(chainTo(mid, tip), []) });
+    assert.equal(!!a.pending, want, 'tip ' + tip); if (!want) assert.equal(a.height, 120);
+  }
+});
+test('median time past: the median of the 11 blocks before, and none across a hole', () => {
+  const s = chainTo(0, 140).sort((a, b) => a.height - b.height), i = s.findIndex(b => b.height === 120);
+  assert.equal(medianTimePast(s, i), s[i - 6].time);
+  assert.equal(medianTimePast(s.filter(b => b.height !== 115), i - 1), null);
+});
+test('from 9 Nov 2026 the anchor is the first block whose median time past is after midnight (about an hour later)', async () => {
+  const mid = MTP_FROM / 1000, a = await todaysAnchor({ now: (mid + 3 * 3600) * 1000, fetchImpl: fetcher(chainTo(mid, 140), []) });
+  assert.equal(a.height, 126); assert.ok(a.mtp >= mid); assert.equal(a.day, '2026-11-09');
+});
+test('a miner who sets its block 2 hours fast can no longer make its own block the anchor', () => {
+  const mid = 1_000_000_000, bs = chainTo(mid, 140), honest = pickAnchorMtp(bs, mid);
+  bs.find(b => b.height === 115).time = mid + 7200; // block mined ~23:10 claims 01:10
+  assert.equal(pickAnchor(bs, mid).height, 115); // the old rule hands it the day
+  const a = pickAnchorMtp(bs, mid);
+  assert.notEqual(a.height, 115); assert.ok(Math.abs(a.height - honest.height) <= 1); // one clock moves the median one place at most
+});
+test('days before 9 Nov keep the old rule', async () => {
+  const mid = MTP_FROM / 1000 - 86400, a = await todaysAnchor({ now: (mid + 3 * 3600) * 1000, fetchImpl: fetcher(chainTo(mid, 140), []) });
+  assert.equal(a.height, 120); assert.equal(a.mtp, undefined);
+});

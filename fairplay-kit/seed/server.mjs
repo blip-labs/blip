@@ -1,7 +1,7 @@
 // Fair Play Kit: block seed, server side.
 // Run this on YOUR server (for example a Cloudflare Worker) so players' phones only talk to you.
 // It reads recent Bitcoin blocks from a public API (Hiro first, mempool.space if Hiro fails) and returns today's anchor.
-import { dayStart, dayKey, pickAnchor, seedFromHash } from './fairseed.js';
+import { dayStart, dayKey, pickAnchor, pickAnchorMtp, usesMtp, confirmed, seedFromHash } from './fairseed.js';
 
 const UA = 'FairPlayKit/1.0 (+https://github.com/blip-labs)';
 // From this UTC day on, a source whose block list skips a height is not trusted for the anchor (see fromSource).
@@ -29,24 +29,30 @@ async function* mempoolPages(fetchImpl) {
   }
 }
 async function fromSource(pages, start, maxPages) {
+  // Bitcoin timestamps can run up to 2 hours fast, so read one more page past midnight. The median-time-past rule also
+  // needs the 11 blocks before each candidate and lags about an hour, so it reads from 4 hours before midnight.
+  const mtp = usesMtp(start), cut = mtp ? start - 4 * 3600 : start, pagesMax = maxPages + (mtp ? 2 : 0);
   const blocks = []; let extra = -1, n = 0;
-  for await (const page of pages) { // Bitcoin timestamps can run up to 2 hours fast, so read one more page past midnight
+  for await (const page of pages) {
     blocks.push(...page);
-    if (extra < 0 && blocks.some(b => b.time < start)) extra = n + 1;
-    if (n === extra || !page.length || ++n >= maxPages + (extra >= 0 ? 1 : 0)) break;
+    if (extra < 0 && blocks.some(b => b.time < cut)) extra = n + 1;
+    if (n === extra || !page.length || ++n >= pagesMax + (extra >= 0 ? 1 : 0)) break;
   }
-  if (!blocks.some(b => b.time < start)) throw new Error('could not reach back to midnight');
+  if (!blocks.some(b => b.time < cut)) throw new Error('could not reach back to midnight');
   // Hiro leaves out Bitcoin blocks that carry no Stacks block. A missing height could be the real first block after
   // midnight, so any gap counts as a failure and the next source is used. Days before GAP_CHECK_FROM keep the old rule,
   // so a day's anchor never changes after it was first served.
   if (start * 1000 >= GAP_CHECK_FROM) { // start is in seconds
-    const hs = [...new Set(blocks.filter(b => b.time >= start - 7200).map(b => b.height))].sort((a, b) => a - b); // around midnight only
+    const hs = [...new Set(blocks.filter(b => b.time >= (mtp ? cut : start - 7200)).map(b => b.height))].sort((a, b) => a - b); // around midnight only
     for (let i = 1; i < hs.length; i++) if (hs[i] !== hs[i - 1] + 1) throw new Error('gap in block list at ' + (hs[i - 1] + 1));
   }
-  return pickAnchor(blocks, start);
+  const a = mtp ? pickAnchorMtp(blocks, start) : pickAnchor(blocks, start);
+  // Pending until the anchor has 3 confirmations, so a 1-block reorg can't change a map that was already served.
+  return a && confirmed(a, Math.max(...blocks.map(b => b.height))) ? a : null;
 }
 
-// Returns { day, pending: true } until the anchor block is mined, then { day, height, time, hash, seed }.
+// Returns { day, pending: true } until the anchor block is mined and has 3 confirmations, then { day, height, time, hash, seed }
+// (plus mtp, the block's median time past, from 9 Nov 2026).
 // Cache the answer for the rest of the day once it isn't pending: it never changes.
 // apiKey (optional): a free Hiro API key, kept as a server secret, never in the repo.
 export async function todaysAnchor({ now = Date.now(), fetchImpl = fetch, maxPages = 12, apiKey = '' } = {}) {

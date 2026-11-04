@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { fairplayRoutes } from '../server/routes.mjs';
 const T = Date.UTC(2026, 9, 24, 12) / 1000;
-const blocks = [{ burn_block_height: 972850, burn_block_time: T - 3600 * 11, burn_block_hash: '0x' + '11'.repeat(32) }, { burn_block_height: 972849, burn_block_time: T - 3600 * 12 + 793, burn_block_hash: '0x000000000000000000009d3d02bcbc8257429485e4026d15ddf82f85cfa36d63' }, { burn_block_height: 972848, burn_block_time: T - 3600 * 12 - 1380, burn_block_hash: '0x' + '22'.repeat(32) }];
+// 972851 on top gives the anchor (972849) the 3 confirmations it needs before it is served.
+const blocks = [{ burn_block_height: 972851, burn_block_time: T - 3600 * 10, burn_block_hash: '0x' + '33'.repeat(32) }, { burn_block_height: 972850, burn_block_time: T - 3600 * 11, burn_block_hash: '0x' + '11'.repeat(32) }, { burn_block_height: 972849, burn_block_time: T - 3600 * 12 + 793, burn_block_hash: '0x000000000000000000009d3d02bcbc8257429485e4026d15ddf82f85cfa36d63' }, { burn_block_height: 972848, burn_block_time: T - 3600 * 12 - 1380, burn_block_hash: '0x' + '22'.repeat(32) }];
 const repr = '(tuple (entries u37) (event "seal-week") (root 0x' + 'b1'.repeat(32) + ') (top-score u18250) (week u42))';
 function fake() { const calls = []; return { calls, fetchImpl: async u => { calls.push(u);
   if (u.includes('burn-blocks')) return new Response(JSON.stringify({ results: u.includes('offset=0') ? blocks : [] }));
