@@ -196,7 +196,11 @@ export function scan(scanPriv, spendPub, R, tag, to, network, labels = []) {
   if (tg.length !== 1) throw new Error('tag must be 1 byte');
   if (typeof to !== 'string') throw new Error('pass the announced address `to`');
   const s = scalar(scanPriv, 'scan private key');
-  const { t, tag: mine } = fromShared(point(R, 'R').multiply(s));
+  // R comes from on-chain events that anyone can write. A bad or off-curve R is
+  // just "not for me": skip it so one junk event can't stop a scan loop.
+  let Rp;
+  try { Rp = point(R, 'R'); } catch { return null; }
+  const { t, tag: mine } = fromShared(Rp.multiply(s));
   if (mine !== tg[0] || t === 0n) return null;
   const tG = Point.BASE.multiply(t), B = point(spendPub, 'spend public key');
   for (const m of [0, ...labels]) {

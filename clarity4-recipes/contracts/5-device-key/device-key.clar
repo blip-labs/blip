@@ -9,16 +9,23 @@
 ;; itself and have the device sign it with ECDSA + SHA-256 (WebCrypto's
 ;; normal way). Passkey (WebAuthn) logins sign longer data, so they
 ;; don't check directly here.
+;;
+;; Safety: register-key only works as a DIRECT call (tx-sender = contract-caller).
+;; Otherwise any contract a player calls could quietly swap in its own device key,
+;; because tx-sender is still the player inside every contract they call.
 
 (define-constant ERR-NO-KEY (err u100))
 (define-constant ERR-BAD-SIG (err u101))
 (define-constant ERR-USED (err u102))
+(define-constant ERR-NOT-DIRECT (err u103))
 
 (define-map device-keys principal (buff 33))
 (define-map signed (buff 32) principal)
 
 (define-public (register-key (pubkey (buff 33)))
-  (ok (map-set device-keys tx-sender pubkey)))
+  (begin
+    (asserts! (is-eq tx-sender contract-caller) ERR-NOT-DIRECT)
+    (ok (map-set device-keys tx-sender pubkey))))
 
 (define-public (submit (player principal) (msg (buff 32)) (sig (buff 64)))
   (let ((key (unwrap! (map-get? device-keys player) ERR-NO-KEY)))

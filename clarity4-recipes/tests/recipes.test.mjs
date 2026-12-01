@@ -87,6 +87,10 @@ for (let i = 0; i < 20; i++) {
   if (pub('device-key', 'submit', [Cl.principal(w1), Cl.buffer(m), Cl.buffer(sign(m))], w2) === '(ok true)') ok20++;
 }
 chk(ok20 === 20, `20 fresh signatures in a row all check out: ${ok20}/20`);
+r = pub('key-thief', 'free-skin', [], w1);
+chk(r === '(err u103)', `another contract can't swap in its own device key for the player: ${r}`);
+const m3 = crypto.randomBytes(32);
+chk(pub('device-key', 'submit', [Cl.principal(w1), Cl.buffer(m3), Cl.buffer(sign(m3))], w2) === '(ok true)', 'the player\'s real device key still works after that attempt');
 // The quirk: a signature made over a 32-byte hash AS the digest (common in
 // other tools) fails here, because Clarity 4 hashes the 32 bytes again.
 const preimage = 'some longer data';

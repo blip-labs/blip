@@ -35,3 +35,11 @@ epoch = "3.3"
 path = "stealth-registry.clar"
 clarity_version = 4
 epoch = "3.3"
+[contracts.hijack-token]
+path = "contracts-test/hijack-token.clar"
+clarity_version = 4
+epoch = "3.3"
+[contracts.registry-wiper]
+path = "contracts-test/registry-wiper.clar"
+clarity_version = 4
+epoch = "3.3"
