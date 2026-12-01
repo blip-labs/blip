@@ -56,3 +56,8 @@ epoch = "3.3"
 path = "contracts/5-device-key/device-key.clar"
 clarity_version = 4
 epoch = "3.3"
+
+[contracts.key-thief]
+path = "contracts/5-device-key/key-thief.clar"
+clarity_version = 4
+epoch = "3.3"

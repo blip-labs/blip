@@ -14,6 +14,6 @@
     "@stacks/transactions": "7.6.0"
   },
   "scripts": {
-    "test": "node tests/stealth.test.mjs && node tests/announcer.test.mjs && node tests/stealth2.test.mjs && node tests/announcer2.test.mjs && node tests/wallet-pay.test.mjs"
+    "test": "node tests/stealth.test.mjs && node tests/announcer.test.mjs && node tests/stealth2.test.mjs && node tests/announcer2.test.mjs && node tests/wallet-pay.test.mjs && node tests/review-findings.test.mjs"
   }
 }

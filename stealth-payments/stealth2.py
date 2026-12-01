@@ -105,7 +105,10 @@ def derive_payment(code, r):
 def scan(scan_priv, spend_pub, R, tag, to, network, labels=()):
     """Tag first, then the base address and each label. Returns (addr, label) or None. `to` is required."""
     _, version = NETWORKS[network]
-    t, mine = _from_shared(_mul(scan_priv, decompress(R)))
+    # R comes from on-chain events anyone can write: a bad or off-curve R is "not for me".
+    try: Rp = decompress(R)
+    except ValueError: return None
+    t, mine = _from_shared(_mul(scan_priv, Rp))
     if mine != tag or t == 0: return None
     tG = _mul(t); B = decompress(spend_pub)
     for m in (0,) + tuple(labels):

@@ -26,6 +26,7 @@ npm test        # 28 checks on a simulated chain
 - **`contract-hash?` is exact.** It fingerprints the deployed text, so whitespace and comments count. Approve the code exactly as deployed.
 - **`stacks-block-time` comes from the block producer.** Good for hours and days. Don't rely on it to the second.
 - **`secp256r1-verify` hashes again in Clarity 4.** It runs SHA-256 over the 32 bytes you pass before it checks. So pass the 32-byte message itself and sign it the normal WebCrypto way (ECDSA with SHA-256). A signature over a ready-made hash won't check, and passkey (WebAuthn) logins sign longer data, so they don't check directly. The tests prove both sides.
+- **Register keys by direct call only.** Inside any contract a player calls, `tx-sender` is still the player, so a contract that writes `map-set ... tx-sender` can be called by some other contract to swap the player's key. The recipe asserts `tx-sender` = `contract-caller` (`u103`). Copy that check into any contract that stores per-user state.
 - **Device-key messages should name the app.** Put the app name and a week or nonce inside what gets signed, so a signature can't be reused somewhere else. The recipe already refuses the same message twice.
 
 ## Safety

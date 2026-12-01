@@ -22,7 +22,10 @@ Read `SPEC.md` first. v1 files stay as they are so the running testnet scanner k
 
 Sponsored fees are dropped: a sponsor's address is public on chain and would link every fresh address it pays for.
 
-## Files (v1)
+## Files (v1, deprecated)
+
+`stealth-announcer.clar` (v1) is deprecated: no eph uniqueness, no `is-standard` check, and the token transfer runs without `restrict-assets?`. Use v2. Never deploy v1 to mainnet.
+
 | File | What |
 |---|---|
 | `stealth-announcer.clar` | Clarity 3 / epoch 3.1 contract. `stealth-pay` (STX) and `stealth-pay-ft` (SIP-010) move funds straight from `tx-sender` to `to` and print the announcement. No owner, no admin, no withdraw; only state is a counter. |

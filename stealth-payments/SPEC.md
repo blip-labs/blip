@@ -49,9 +49,11 @@ Without a contract, a wallet could put `ser(R) || tag` (34 bytes) in a plain STX
 ## 7. Announcer contract (`stealth-announcer-v2`)
 
 - Moves funds from `tx-sender` straight to `A` and prints `{ event: "stealth", v: u2, to, amount, gas, eph, tag, sender, token, id }`.
-- Refuses: amount 0, `eph` that isn't 33 bytes starting 02 or 03, `tag` that isn't 1 byte, `A` that isn't a standard non-contract address on this network (`is-standard`), and an `eph` that was already announced.
+- Refuses: amount 0, `eph` that isn't 33 bytes starting 02 or 03, `tag` that isn't 1 byte, `A` that isn't a standard non-contract address on this network (`is-standard`), and an `eph` that the same payer already announced (`eph-used(eph, sender)`). Uniqueness is per payer, so a stranger who copies an `eph` from the mempool can't block the real payment.
 - Runs the token's `transfer` inside Clarity 4 `restrict-assets?`, allowing only `amount` of that token to leave the payer. A fake token that tries to move more, or to touch the payer's STX, makes the whole call fail with nothing moved (tested).
-- No owner, admin, upgrade, fee or withdraw. Its state is a counter and the set of used `eph` values.
+- No owner, admin, upgrade, fee or withdraw. Its state is a counter and the set of used `(eph, payer)` pairs.
+- `eph` is only checked for length and prefix, so an off-curve `eph` can be announced. Scanners must treat an `eph` that doesn't decode as "not for me" and keep going.
+- `amount`, `token` and `gas` in the event come from the payer's call, and `token` can be any contract with a SIP-010 shape (even one named "sBTC"). Wallets should show the token principal, use an allowlist, and read the real balance of `to` before showing a payment as received.
 
 ## 8. Scanning (receiver)
 
@@ -65,7 +67,7 @@ Scanners read announcements from their own node, or from a public API. A public 
 
 ## 9. Registry (`stealth-registry`)
 
-Like ERC-6538. `set-code(version, scan, spend)` and `clear-code()` work only on the caller's own entry, and `get-code(principal)` is public. There's no admin. To pay `name.btc`, a wallet looks up the name's owner in BNS, reads that owner's registry entry and builds the code.
+Like ERC-6538. `set-code(version, scan, spend)` and `clear-code()` work only on the caller's own entry, and only as a direct call (`tx-sender` = `contract-caller`, else `u412`), so a token or other contract the user calls can't rewrite or wipe their entry. `get-code(principal)` is public. There's no admin. A wallet should warn when `set-at` changed recently. To pay `name.btc`, a wallet looks up the name's owner in BNS, reads that owner's registry entry and builds the code.
 
 ## 10. Spending safely
 
